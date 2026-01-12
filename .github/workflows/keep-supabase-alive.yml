@@ -6,25 +6,42 @@ on:
     - cron: '0 0 */5 * *'
   workflow_dispatch: # Allow manual trigger
 
-env:
-  RAILWAY_URL: ${{ secrets.RAILWAY_URL }}
-
 jobs:
   keep-alive:
     runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      RAILWAY_URL: ${{ secrets.RAILWAY_URL }}
+    
     steps:
+      - name: Check Secrets
+        run: |
+          echo "🔐 Checking secrets..."
+          if [ -z "$SUPABASE_URL" ]; then
+            echo "❌ SUPABASE_URL secret is not set!"
+            exit 1
+          fi
+          if [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "❌ SUPABASE_ANON_KEY secret is not set!"
+            exit 1
+          fi
+          echo "✅ Required secrets are configured"
+
       - name: Ping Supabase Database
         run: |
           echo "🔄 Pinging Supabase..."
           response=$(curl -s -o /dev/null -w "%{http_code}" \
-            -X GET "${{ secrets.SUPABASE_URL }}/rest/v1/projects?select=id&limit=1" \
-            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
-            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}")
+            -X GET "${SUPABASE_URL}/rest/v1/projects?select=id&limit=1" \
+            -H "apikey: ${SUPABASE_ANON_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_ANON_KEY}")
           
-          if [ "$response" = "200" ]; then
-            echo "✅ Supabase pinged successfully (HTTP $response)"
+          echo "📡 Response code: $response"
+          
+          if [ "$response" = "200" ] || [ "$response" = "406" ]; then
+            echo "✅ Supabase pinged successfully"
           else
-            echo "⚠️ Supabase responded with HTTP $response"
+            echo "⚠️ Supabase responded with HTTP $response (may still be alive)"
           fi
 
       - name: Ping Railway Backend
@@ -32,15 +49,22 @@ jobs:
         run: |
           echo "🔄 Pinging Railway Backend..."
           response=$(curl -s -o /dev/null -w "%{http_code}" \
-            -X GET "${{ secrets.RAILWAY_URL }}/health")
+            -X GET "${RAILWAY_URL}/health" \
+            --connect-timeout 10)
+          
+          echo "📡 Response code: $response"
           
           if [ "$response" = "200" ]; then
-            echo "✅ Railway Backend pinged successfully (HTTP $response)"
+            echo "✅ Railway Backend pinged successfully"
           else
             echo "⚠️ Railway Backend responded with HTTP $response"
           fi
 
       - name: Summary
         run: |
-          echo "🎉 Keep-alive job completed at $(date)"
-          echo "📅 Next run: in 5 days"
+          echo ""
+          echo "========================================"
+          echo "🎉 Keep-alive job completed!"
+          echo "📅 Time: $(date)"
+          echo "📅 Next scheduled run: in 5 days"
+          echo "========================================"
