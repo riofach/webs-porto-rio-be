@@ -6,6 +6,9 @@ on:
     - cron: '0 0 */5 * *'
   workflow_dispatch: # Allow manual trigger
 
+env:
+  RAILWAY_URL: ${{ secrets.RAILWAY_URL }}
+
 jobs:
   keep-alive:
     runs-on: ubuntu-latest
@@ -24,8 +27,8 @@ jobs:
             echo "⚠️ Supabase responded with HTTP $response"
           fi
 
-      - name: Ping Railway Backend (Optional)
-        if: ${{ secrets.RAILWAY_URL != '' }}
+      - name: Ping Railway Backend
+        if: env.RAILWAY_URL != ''
         run: |
           echo "🔄 Pinging Railway Backend..."
           response=$(curl -s -o /dev/null -w "%{http_code}" \
