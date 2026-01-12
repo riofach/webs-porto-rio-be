@@ -1,4 +1,4 @@
-name: Keep Supabase Alive
+name: Keep Services Alive
 
 on:
   schedule:
@@ -7,12 +7,37 @@ on:
   workflow_dispatch: # Allow manual trigger
 
 jobs:
-  ping-supabase:
+  keep-alive:
     runs-on: ubuntu-latest
     steps:
       - name: Ping Supabase Database
         run: |
-          curl -X GET "${{ secrets.SUPABASE_URL }}/rest/v1/projects?select=id&limit=1" \
+          echo "🔄 Pinging Supabase..."
+          response=$(curl -s -o /dev/null -w "%{http_code}" \
+            -X GET "${{ secrets.SUPABASE_URL }}/rest/v1/projects?select=id&limit=1" \
             -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
-            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}"
-          echo "✅ Supabase pinged successfully at $(date)"
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}")
+          
+          if [ "$response" = "200" ]; then
+            echo "✅ Supabase pinged successfully (HTTP $response)"
+          else
+            echo "⚠️ Supabase responded with HTTP $response"
+          fi
+
+      - name: Ping Railway Backend (Optional)
+        if: ${{ secrets.RAILWAY_URL != '' }}
+        run: |
+          echo "🔄 Pinging Railway Backend..."
+          response=$(curl -s -o /dev/null -w "%{http_code}" \
+            -X GET "${{ secrets.RAILWAY_URL }}/health")
+          
+          if [ "$response" = "200" ]; then
+            echo "✅ Railway Backend pinged successfully (HTTP $response)"
+          else
+            echo "⚠️ Railway Backend responded with HTTP $response"
+          fi
+
+      - name: Summary
+        run: |
+          echo "🎉 Keep-alive job completed at $(date)"
+          echo "📅 Next run: in 5 days"
